@@ -1,79 +1,56 @@
 import { useEffect, useRef, useState } from "react";
 import Button from "./Button.jsx";
 import { TiLocationArrow } from "react-icons/ti";
+import { FaPlay } from "react-icons/fa";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/all";
+import SplineScene from "./SplineScene.jsx";
+import TrailerModal from "./TrailerModal.jsx";
+
 gsap.registerPlugin(ScrollTrigger);
 
 const Hero = () => {
   const [currentIndex, setCurrentIndex] = useState(1);
   const [hasClicked, setHasClicked] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadedVideos, setLoadedVideos] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isTrailerOpen, setIsTrailerOpen] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 768 : false);
+  const [showSpline, setShowSpline] = useState(true);
 
   const totalVideos = 4;
-  const videoContainerRef = useRef(null);
-  const currentVideoRef = useRef(null);
   const nextVideoRef = useRef(null);
+  const currentVideoRef = useRef(null);
   const whooshSoundRef = useRef(null);
-
-  const handelVideoLoad = () => {
-    setLoadedVideos((prev) => prev + 1);
-  };
 
   const upcomingVideoIndex = (currentIndex % totalVideos) + 1;
 
   const playWhooshSound = () => {
     if (whooshSoundRef.current && window.isAudioEnabled) {
       whooshSoundRef.current.currentTime = 0;
-      const playPromise = whooshSoundRef.current.play();
-      if (playPromise !== undefined) {
-        playPromise.then(() => {
-          setTimeout(() => {
-            whooshSoundRef.current.pause();
-            whooshSoundRef.current.currentTime = 0;
-          }, 1000);
-        }).catch(error => {
-          console.log("Whoosh sound failed to play:", error);
-        });
-      }
+      whooshSoundRef.current.play().catch(() => {});
     }
   };
 
   const handleMiniVdClick = () => {
     if (!nextVideoRef.current || !currentVideoRef.current) return;
-    
-    // Play whoosh sound
     playWhooshSound();
-    
-    // Hide preview on mobile
     if (isMobile) {
       setShowPreview(false);
     }
-    
-    // Ensure next video is ready to play
     nextVideoRef.current.currentTime = 0;
     nextVideoRef.current.play().catch(() => {});
-    
     setHasClicked(true);
     setCurrentIndex(upcomingVideoIndex);
   };
 
   useEffect(() => {
-    if (loadedVideos === totalVideos - 1) {
-      setIsLoading(false);
-    }
-  }, [loadedVideos]);
-
-  useEffect(() => {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 768);
     };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   useGSAP(
@@ -88,7 +65,7 @@ const Hero = () => {
           height: "100%",
           duration: 1,
           ease: "power1.inOut",
-          onStart: () => nextVideoRef.current.play(),
+          onStart: () => nextVideoRef.current?.play(),
         });
 
         gsap.from("#current-video", {
@@ -121,38 +98,54 @@ const Hero = () => {
     });
   });
 
-  const getVideoSrc = (index) => `videos/hero-${index}.mp4`;
+  const getVideoSrc = (index) => {
+    if (index === 1) return "https://a.storyblok.com/f/271652/x/c4a3945939/hero-cut-1.mp4";
+    return `/videos/hero-${index}.mp4`;
+  };
+
   return (
-    <div className="relative h-dvh w-screen overflow-x-hidden">
-      {isLoading && (
-        <div className="flex-center absolute z-[100] h-dvh w-screen overflow-hidden bg-violet-50">
-          <div className="three-body">
-            <div className="three-body__dot" />
-            <div className="three-body__dot" />
-            <div className="three-body__dot" />
-          </div>
-        </div>
-      )}
+    <div className="relative h-dvh w-screen overflow-x-hidden bg-black text-blue-50">
+      <TrailerModal
+        isOpen={isTrailerOpen}
+        onClose={() => setIsTrailerOpen(false)}
+      />
+
       <div
         id="video-frame"
         className="relative z-10 h-dvh w-screen overflow-hidden rounded-lg bg-blue-75"
       >
-        <audio 
+        <audio
           ref={whooshSoundRef}
           src="/audio/whoosh.mp3"
           preload="auto"
           className="hidden"
         />
-        <div>
-          <div className="mask-clip-path absolute-center absolute z-50 size-64 cursor-pointer overflow-hidden rounded-lg">
+
+        {/* Spline 3D Scene Layer */}
+        {showSpline && (
+          <div className="absolute inset-0 z-10 pointer-events-auto">
+            <SplineScene
+              scene="https://cdn.zentry.com/raw/upload/v1756113028/zentry/spline/A1_update_p8uuko.spline"
+              className="size-full"
+              fallback={null}
+            />
+          </div>
+        )}
+
+        {/* Video Background Layer */}
+        <div className="pointer-events-none">
+          {/* Interactive Mini Video Tile */}
+          <div className="mask-clip-path absolute-center absolute z-30 size-64 cursor-pointer overflow-hidden rounded-2xl pointer-events-auto shadow-2xl border border-white/20">
             <div
               onClick={handleMiniVdClick}
               onTouchStart={() => isMobile && setShowPreview(true)}
               onTouchEnd={() => isMobile && setShowPreview(false)}
-              className={`origin-center md:hover:scale-100 md:hover:opacity-100 transition-all duration-500 ease-in ${
-                isMobile 
-                  ? showPreview ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
-                  : 'scale-50 opacity-0'
+              className={`origin-center md:hover:scale-105 md:hover:opacity-100 transition-all duration-500 ease-in ${
+                isMobile
+                  ? showPreview
+                    ? "scale-100 opacity-100"
+                    : "scale-50 opacity-0"
+                  : "scale-75 opacity-70 hover:opacity-100"
               }`}
             >
               <video
@@ -162,8 +155,7 @@ const Hero = () => {
                 muted
                 autoPlay
                 id="current-video"
-                className="size-64 object-center object-cover scale-150 origin-center rounded-lg"
-                onLoadedData={handelVideoLoad}
+                className="size-64 object-center object-cover scale-125 origin-center rounded-2xl"
               />
             </div>
           </div>
@@ -176,46 +168,64 @@ const Hero = () => {
             autoPlay
             id="next-video"
             className="absolute-center invisible absolute z-20 size-64 object-cover object-center"
-            onLoadedData={handelVideoLoad}
           />
 
           <video
-            src={getVideoSrc(
-              currentIndex === totalVideos - 1 ? 1 : currentIndex
-            )}
+            src={getVideoSrc(currentIndex === totalVideos - 1 ? 1 : currentIndex)}
             autoPlay
             loop
             muted
+            playsInline
             className="absolute left-0 top-0 size-full object-cover object-center"
-            onLoadedData={handelVideoLoad}
           />
         </div>
 
-        <h1 className="special-font hero-heading absolute bottom-5 right-5 z-40 text-blue-75">
-          G<b>a</b>ming
-        </h1>
+        {/* Dark overlay for rich contrast */}
+        <div className="absolute inset-0 z-20 bg-gradient-to-t from-black/80 via-black/20 to-black/40 pointer-events-none" />
 
-        <div className="absolute left-0 top-0 z-40 size-full ">
-          <div className="mt-24 px-5 sm:px-10 ">
-            <h1 className="special-font hero-heading text-blue-100">
+        {/* Top Content: REDEFINE & Human-Agentic OS description */}
+        <div className="absolute left-0 top-0 z-40 size-full pointer-events-none">
+          <div className="mt-28 px-6 sm:px-12 max-w-4xl">
+            <h1 className="special-font hero-heading text-blue-100 tracking-tight leading-none drop-shadow-md">
               redefi<b>n</b>e
             </h1>
-            <p className="mb-5 max-w-64 font-robert-regular text-blue-100">
-              Enter the Metagame <br /> Unleash the Play Economy
-            </p>
-            <Button
-              id="watch-trailer"
-              title={"Watch Trailer"}
-              leftIcon={<TiLocationArrow />}
-              onClick={handleMiniVdClick}
-              containerClass="!bg-yellow-300 flex-center gap-1"
-            />
+            <div className="mt-4 mb-6 max-w-md backdrop-blur-sm bg-black/20 p-4 rounded-xl border border-white/10">
+              <p className="font-general text-xs uppercase tracking-widest text-yellow-300 font-semibold mb-1">
+                Enter the Human-Agentic OS
+              </p>
+              <p className="font-robert-regular text-sm text-blue-50 leading-relaxed">
+                The substrate where life, data, and AI form a perpetual engine, compounding intelligence, capability, and value.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pointer-events-auto">
+              <Button
+                id="watch-trailer"
+                title="Watch Trailer"
+                leftIcon={<FaPlay className="text-xs" />}
+                onClick={() => setIsTrailerOpen(true)}
+                containerClass="!bg-yellow-300 !text-black flex-center gap-2 shadow-lg shadow-yellow-300/20 hover:!bg-yellow-200"
+              />
+              <Button
+                id="explore-products"
+                title="Explore Ecosystem"
+                href="#products"
+                rightIcon={<TiLocationArrow />}
+                containerClass="bg-white/10 text-white backdrop-blur-md border border-white/20 hover:bg-white/20"
+              />
+            </div>
           </div>
         </div>
+
+        {/* Bottom Title: REALITY */}
+        <h1 className="special-font hero-heading absolute bottom-6 right-6 sm:right-12 z-40 text-blue-75 tracking-tight pointer-events-none select-none">
+          re<b>a</b>lity
+        </h1>
       </div>
 
-      <h1 className="special-font hero-heading absolute bottom-5 right-5  text-black">
-        G<b>a</b>ming
+      {/* Layer behind video frame for scroll reveal */}
+      <h1 className="special-font hero-heading absolute bottom-6 right-6 sm:right-12 text-black tracking-tight select-none">
+        re<b>a</b>lity
       </h1>
     </div>
   );
